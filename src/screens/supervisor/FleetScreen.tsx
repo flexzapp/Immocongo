@@ -2,16 +2,21 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
-import { AppHeader, Body, Card, Eyebrow, Glyph, H3, Screen, TruckBadge } from '@/components';
-import { trucks } from '@/data/mock';
+import { AppHeader, AsyncBoundary, Body, Card, Glyph, H3, Screen, TruckBadge } from '@/components';
+import { useAsync } from '@/hooks/useAsync';
+import { trucksRepo } from '@/data/repositories';
 
 export function FleetScreen() {
   const { colors, fonts } = useTheme();
+  // FE-206 — flotte branchée sur le repository.
+  const { data, loading, error, refetch } = useAsync(() => trucksRepo.list(), []);
+  const trucks = data ?? [];
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.bg }} />
       <Screen>
         <AppHeader title="Flotte" subtitle={`${trucks.length} camions`} />
+        <AsyncBoundary loading={loading} error={error} onRetry={refetch} isEmpty={trucks.length === 0}>
         {trucks.map((t) => (
           <Card key={t.id} style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -34,6 +39,7 @@ export function FleetScreen() {
             </View>
           </Card>
         ))}
+        </AsyncBoundary>
       </Screen>
     </View>
   );

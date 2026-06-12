@@ -2,8 +2,10 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
-import { AppHeader, Body, Card, Eyebrow, Money, Screen, StatTile, SyncBanner } from '@/components';
-import { kpi, revByDay, revByZone, fmtUSD } from '@/data/mock';
+import { AppHeader, AsyncBoundary, Body, Card, Eyebrow, Money, Screen, StatTile, SyncBanner } from '@/components';
+import { useAsync } from '@/hooks/useAsync';
+import { reportsRepo } from '@/data/repositories';
+import { fmtUSD } from '@/data/mock';
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -35,8 +37,13 @@ function BarChart({ data, labels }: { data: number[]; labels: string[] }) {
 }
 
 export function SupervisorHomeScreen() {
-  const { colors, fonts, radius } = useTheme();
-  const maxZone = Math.max(...revByZone.map((z) => z.usd));
+  const { colors, fonts } = useTheme();
+  // FE-601 — KPI réels ; FE-602 — revenus par jour/zone.
+  const { data: kpi, loading: lk, error: ek, refetch: rk } = useAsync(() => reportsRepo.kpi(), []);
+  const { data: rev, loading: lr, error: er, refetch: rr } = useAsync(() => reportsRepo.revenue('week'), []);
+  const revByDay = rev?.byDay ?? [];
+  const revByZone = rev?.byZone ?? [];
+  const maxZone = Math.max(1, ...revByZone.map((z) => z.usd));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -45,6 +52,9 @@ export function SupervisorHomeScreen() {
         <AppHeader title="Tableau de bord" subtitle="Agence Kinshasa" />
         <SyncBanner />
 
+        <AsyncBoundary loading={(lk || lr) && !kpi} error={ek || er} onRetry={() => { rk(); rr(); }}>
+        {kpi && (
+        <>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <StatTile icon="money" value={fmtUSD(kpi.caJour)} label="CA du jour" tone="brand" />
           <StatTile icon="route" value={`${kpi.coursesDone}/${kpi.courses}`} label="Courses faites" tone="gold" />
@@ -76,6 +86,9 @@ export function SupervisorHomeScreen() {
             </View>
           ))}
         </Card>
+        </>
+        )}
+        </AsyncBoundary>
       </Screen>
     </View>
   );

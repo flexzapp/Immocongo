@@ -5,9 +5,9 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '@/theme';
-import { useAppStore } from '@/store/useAppStore';
-import { Avatar, Body, Card, CourseCard, Eyebrow, Glyph, H3, Money, Screen, SyncBanner } from '@/components';
-import { driver, fmtCDF, fmtUSD, kpi } from '@/data/mock';
+import { AsyncBoundary, Avatar, Body, Card, CourseCard, Eyebrow, Glyph, H3, Screen, SyncBanner } from '@/components';
+import { useCourses } from '@/hooks/useCourses';
+import { driver, fmtCDF, fmtUSD } from '@/data/mock';
 import { DriverTabsParamList, RootStackParamList } from '@/navigation/types';
 
 type Props = CompositeScreenProps<
@@ -17,7 +17,8 @@ type Props = CompositeScreenProps<
 
 export function DriverHomeScreen({ navigation }: Props) {
   const { colors, fonts, radius } = useTheme();
-  const courses = useAppStore((s) => s.courses);
+  // FE-202 — accueil branché sur le repository (scope=mine), via le store.
+  const { courses, loading, error, refetch } = useCourses({ scope: 'mine' });
   const next = courses.find((c) => c.status === 'en_cours') ?? courses.find((c) => c.status === 'planifie');
   const caJour = courses.reduce((sum, c) => sum + (c.pay !== 'paye' ? c.usd : 0), 0);
   const done = courses.filter((c) => c.status === 'termine').length;
@@ -55,6 +56,12 @@ export function DriverHomeScreen({ navigation }: Props) {
           </View>
         </View>
 
+        <AsyncBoundary
+          loading={loading}
+          error={error}
+          onRetry={refetch}
+          isEmpty={courses.length === 0}
+        >
         {/* Prochaine intervention */}
         {next && (
           <View style={{ gap: 8 }}>
@@ -100,6 +107,7 @@ export function DriverHomeScreen({ navigation }: Props) {
         {courses.slice(0, 3).map((c) => (
           <CourseCard key={c.id} c={c} onPress={() => navigation.navigate('PrestationDetail', { id: c.id })} />
         ))}
+        </AsyncBoundary>
       </Screen>
     </View>
   );

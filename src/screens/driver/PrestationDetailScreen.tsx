@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/theme';
 import { useAppStore } from '@/store/useAppStore';
-import { AppHeader, Body, Card, Eyebrow, Glyph, H3, Money, PayBadge, Screen, StatusBadge } from '@/components';
+import { AppHeader, AsyncBoundary, Body, Card, Eyebrow, Glyph, Money, PayBadge, Screen, StatusBadge } from '@/components';
+import { useAsync } from '@/hooks/useAsync';
+import { prestationsRepo } from '@/data/repositories';
 import { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PrestationDetail'>;
@@ -37,15 +39,21 @@ function ActionButton({ icon, label, onPress, tone = 'brand' }: { icon: any; lab
 
 export function PrestationDetailScreen({ route, navigation }: Props) {
   const { colors, fonts } = useTheme();
-  const c = useAppStore((s) => s.courses.find((x) => x.id === route.params.id));
-  if (!c) return null;
+  const { id } = route.params;
+  // FE-204 — copie optimiste du store si présente, sinon fetch par id (deep-link).
+  const stored = useAppStore((s) => s.courses.find((x) => x.id === id));
+  const { data, loading, error, refetch } = useAsync(() => prestationsRepo.byId(id), [id]);
+  const c = stored ?? data;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.bg }} />
       <Screen>
-        <AppHeader title={c.client} subtitle={c.id} onBack={() => navigation.goBack()} />
+        <AppHeader title={c?.client ?? 'Prestation'} subtitle={id} onBack={() => navigation.goBack()} />
 
+        <AsyncBoundary loading={!c && loading} error={!c ? error : undefined} onRetry={refetch}>
+        {c && (
+        <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <StatusBadge status={c.status} />
           <PayBadge pay={c.pay} />
@@ -95,6 +103,9 @@ export function PrestationDetailScreen({ route, navigation }: Props) {
             <ActionButton icon="receipt" label="Reçu" tone="ghost" onPress={() => navigation.navigate('Receipt', { id: c.id })} />
           </View>
         </View>
+        </>
+        )}
+        </AsyncBoundary>
       </Screen>
     </View>
   );

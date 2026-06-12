@@ -43,6 +43,8 @@ interface AppState {
   updateCourse: (id: string, patch: Partial<Prestation>) => void;
   /** remplace la liste locale (alimentée par les repositories / le pull). */
   setCourses: (list: Prestation[]) => void;
+  /** FE-205 — crée une prestation (optimiste + outbox, marche hors-ligne). */
+  addPrestation: (p: Prestation, endpoint: string) => Promise<void>;
   /**
    * FE-308 — mutation optimiste : applique le patch localement immédiatement,
    * enfile la mutation dans l'outbox et tente une synchro si en ligne.
@@ -94,6 +96,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   courses: seed.map((c) => ({ ...c })),
   setCourses: (list) => set({ courses: list }),
+  addPrestation: async (p, endpoint) => {
+    set((s) => ({ courses: [{ ...p, synced: false }, ...s.courses] }));
+    await outbox.enqueue({ op: 'prestation.create', endpoint, payload: p, recordId: p.id });
+    if (get().online) get().sync();
+  },
   updateCourse: (id, patch) =>
     set((s) => ({
       courses: s.courses.map((c) =>
