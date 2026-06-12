@@ -113,3 +113,64 @@ export const clientsRepo = {
   create: (input: { name: string; phone: string; type: string }) =>
     api.post<{ id: string; name: string }>(endpoints.clients, input),
 };
+
+// ---- Affectations (FE-603) -------------------------------------------------
+export interface Assignment {
+  id: string;
+  prestationId: string;
+  truckId: string;
+  slot: string;
+}
+export const assignmentsRepo = {
+  create: (input: { prestationId: string; truckId: string; slot: string }) =>
+    withFallback(
+      () => api.post<Assignment>(endpoints.assignments, input),
+      () => ({ id: 'ASG-' + Math.floor(Math.random() * 9999), ...input }),
+    ),
+};
+
+// ---- Paiements Flexpaie (FE-501/502/504) -----------------------------------
+export interface Payment {
+  id: string;
+  link: string;
+  ussd?: string;
+  status: 'en_attente' | 'paye' | 'echoue';
+}
+export interface Receipt {
+  url: string;
+  number: string;
+}
+
+export const paymentsRepo = {
+  /** FE-501 — génère un lien/USSD. Idempotent côté serveur (pas de doublon). */
+  create: (prestationId: string, usd: number) =>
+    withFallback(
+      () => api.post<Payment>(endpoints.payments, { prestationId, amountUsd: usd }),
+      () => ({
+        id: 'PAY-' + prestationId,
+        link: `https://pay.flexpaie.example/${prestationId}`,
+        ussd: '*144*1*' + Math.floor(usd) + '#',
+        status: 'en_attente' as const,
+      }),
+    ),
+
+  /** FE-502 — déclenche l'envoi serveur (SMS/WhatsApp). */
+  send: (paymentId: string, channel: 'sms' | 'whatsapp') =>
+    withFallback(
+      () => api.post<{ ok: boolean }>(endpoints.paymentSend(paymentId), { channel }),
+      () => ({ ok: true }),
+    ),
+
+  /** FE-505 — URL signée du reçu PDF. */
+  receipt: (paymentId: string) =>
+    withFallback(
+      () => api.get<Receipt>(endpoints.receipt(paymentId)),
+      () => ({ url: `https://files.immocongo.example/receipts/${paymentId}.pdf`, number: paymentId.replace('PAY-', 'REC-') }),
+    ),
+
+  receiptSend: (paymentId: string, channel: 'sms' | 'whatsapp') =>
+    withFallback(
+      () => api.post<{ ok: boolean }>(endpoints.receiptSend(paymentId), { channel }),
+      () => ({ ok: true }),
+    ),
+};

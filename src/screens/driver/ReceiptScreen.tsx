@@ -1,11 +1,12 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Linking, Pressable, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/theme';
 import { useAppStore } from '@/store/useAppStore';
 import { AppHeader, Glyph, Logo, Money, Screen } from '@/components';
 import { fmtCDF } from '@/data/mock';
+import { paymentsRepo } from '@/data/repositories';
 import { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Receipt'>;
@@ -13,7 +14,30 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Receipt'>;
 export function ReceiptScreen({ route, navigation }: Props) {
   const { colors, fonts, radius } = useTheme();
   const c = useAppStore((s) => s.courses.find((x) => x.id === route.params.id));
+  const [busy, setBusy] = useState(false);
   if (!c) return null;
+
+  // FE-505 — récupère l'URL signée puis partage/ouvre via le système.
+  async function withReceipt(action: 'share' | 'download') {
+    setBusy(true);
+    try {
+      const r = await paymentsRepo.receipt('PAY-' + c!.id);
+      if (action === 'download') {
+        await Linking.openURL(r.url).catch(() => void 0);
+      } else {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const Sharing = require('expo-sharing');
+          if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(r.url);
+          else await Share.share({ message: `Reçu ImmoCongo ${r.number} : ${r.url}` });
+        } catch {
+          await Share.share({ message: `Reçu ImmoCongo ${r.number} : ${r.url}` });
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -44,8 +68,8 @@ export function ReceiptScreen({ route, navigation }: Props) {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Btn icon="download" label="Télécharger" tone="ghost" />
-          <Btn icon="send" label="Envoyer le reçu" tone="brand" />
+          <Btn icon="download" label="Télécharger" tone="ghost" disabled={busy} onPress={() => withReceipt('download')} />
+          <Btn icon="send" label="Envoyer le reçu" tone="brand" disabled={busy} onPress={() => withReceipt('share')} />
         </View>
       </Screen>
     </View>
@@ -61,11 +85,11 @@ function Line({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
-function Btn({ icon, label, tone }: { icon: any; label: string; tone: 'brand' | 'ghost' }) {
+function Btn({ icon, label, tone, onPress, disabled }: { icon: any; label: string; tone: 'brand' | 'ghost'; onPress?: () => void; disabled?: boolean }) {
   const { colors, fonts, radius } = useTheme();
   const primary = tone === 'brand';
   return (
-    <Pressable style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: primary ? colors.brand : colors.surface, borderWidth: primary ? 0 : 1.5, borderColor: colors.line, opacity: pressed ? 0.9 : 1 })}>
+    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: primary ? colors.brand : colors.surface, borderWidth: primary ? 0 : 1.5, borderColor: colors.line, opacity: pressed || disabled ? 0.9 : 1 })}>
       <Glyph name={icon} size={18} color={primary ? '#fff' : colors.ink} />
       <Text style={{ fontFamily: fonts.head, fontWeight: '700', fontSize: 14, color: primary ? '#fff' : colors.ink }}>{label}</Text>
     </Pressable>
