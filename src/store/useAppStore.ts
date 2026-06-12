@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { prestations as seed } from '@/data/mock';
 import { Density } from '@/theme/tokens';
 import { Prestation, Role } from '@/types';
+import { loadSession } from '@/auth/session';
+import { authService } from '@/auth/authService';
+import { outbox, type OutboxOp } from '@/sync/outbox';
 
 /**
  * État global de l'application.
@@ -17,8 +20,14 @@ interface AppState {
   // auth + rôle
   authed: boolean;
   role: Role;
+  /** true tant que la session n'est pas résolue au démarrage (splash). */
+  booting: boolean;
+  /** FE-003 — amorçage : hydrate la session depuis le stockage chiffré. */
+  bootstrap: () => Promise<void>;
+  /** FE-104 — ouvre la session après login réussi (rôle dérivé de la session). */
+  openSession: (role: Role) => void;
   login: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   setRole: (r: Role) => void;
 
   // réseau / synchro
@@ -32,6 +41,17 @@ interface AppState {
   // données
   courses: Prestation[];
   updateCourse: (id: string, patch: Partial<Prestation>) => void;
+  /** remplace la liste locale (alimentée par les repositories / le pull). */
+  setCourses: (list: Prestation[]) => void;
+  /**
+   * FE-308 — mutation optimiste : applique le patch localement immédiatement,
+   * enfile la mutation dans l'outbox et tente une synchro si en ligne.
+   */
+  mutateCourse: (
+    id: string,
+    patch: Partial<Prestation>,
+    mutation: { op: OutboxOp; endpoint: string; payload: unknown },
+  ) => Promise<void>;
 
   // préférences UI (tweaks)
   dark: boolean;
@@ -43,41 +63,53 @@ interface AppState {
 export const useAppStore = create<AppState>((set, get) => ({
   authed: false,
   role: 'driver',
+  booting: true,
+  bootstrap: async () => {
+    try {
+      const s = await loadSession();
+      if (s) set({ authed: true, role: s.role });
+    } finally {
+      set({ booting: false });
+    }
+  },
+  openSession: (role) => set({ authed: true, role }),
   login: () => set({ authed: true }),
-  logout: () => set({ authed: false }),
+  logout: async () => {
+    await authService.logout();
+    set({ authed: false, pending: 0 });
+  },
   setRole: (role) => set({ role }),
 
   online: true,
-  pending: 2,
+  pending: 0,
   syncing: false,
   setOnline: (online) => {
     set({ online });
-    // auto-synchro au retour de connexion
+    // auto-synchro au retour de connexion (FE-307)
     if (online && get().pending > 0) setTimeout(() => get().sync(), 900);
   },
+  // remplacé par le vrai moteur via initSync() (FE-306). Fallback no-op.
   enqueue: () => set((s) => ({ pending: s.pending + 1 })),
-  sync: () => {
-    const { syncing, pending } = get();
-    if (syncing || pending === 0) return;
-    set({ syncing: true });
-    // simulation du flush de l'outbox vers l'API
-    setTimeout(() => {
-      set((s) => ({
-        syncing: false,
-        pending: 0,
-        courses: s.courses.map((c) => ({ ...c, synced: true })),
-      }));
-    }, 1600);
-  },
+  sync: () => {},
 
   courses: seed.map((c) => ({ ...c })),
+  setCourses: (list) => set({ courses: list }),
   updateCourse: (id, patch) =>
     set((s) => ({
       courses: s.courses.map((c) =>
         c.id === id ? { ...c, ...patch, synced: s.online } : c,
       ),
-      pending: s.online ? s.pending : s.pending + 1,
     })),
+  mutateCourse: async (id, patch, mutation) => {
+    // 1) optimiste : l'UI réagit tout de suite, marquée non-synchronisée.
+    set((s) => ({
+      courses: s.courses.map((c) => (c.id === id ? { ...c, ...patch, synced: false } : c)),
+    }));
+    // 2) outbox : persistée, idempotente, rejouable après redémarrage.
+    await outbox.enqueue({ op: mutation.op, endpoint: mutation.endpoint, payload: mutation.payload, recordId: id });
+    // 3) tentative de flush immédiate si en ligne.
+    if (get().online) get().sync();
+  },
 
   dark: false,
   density: 'regular',
