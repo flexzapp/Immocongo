@@ -16,6 +16,8 @@ export type SupervisorTabsParamList = {
 
 export type RootStackParamList = {
   Login: undefined;
+  Otp: { phone: string };
+  SetPin: { phone: string };
   DriverMain: NavigatorScreenParams<DriverTabsParamList>;
   SupervisorMain: NavigatorScreenParams<SupervisorTabsParamList>;
   PrestationDetail: { id: string };

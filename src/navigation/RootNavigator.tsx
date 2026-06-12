@@ -7,6 +7,8 @@ import { RootStackParamList } from './types';
 import { DriverTabs } from './DriverTabs';
 import { SupervisorTabs } from './SupervisorTabs';
 import { LoginScreen } from '@/screens/auth/LoginScreen';
+import { OtpScreen } from '@/screens/auth/OtpScreen';
+import { SetPinScreen } from '@/screens/auth/SetPinScreen';
 import { PrestationDetailScreen } from '@/screens/driver/PrestationDetailScreen';
 import { CourseTrackingScreen } from '@/screens/driver/CourseTrackingScreen';
 import { PaymentScreen } from '@/screens/driver/PaymentScreen';
@@ -29,7 +31,11 @@ export function RootNavigator() {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         {!authed ? (
-          <Stack.Screen name="Login" component={LoginScreen} />
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Otp" component={OtpScreen} />
+            <Stack.Screen name="SetPin" component={SetPinScreen} />
+          </>
         ) : (
           <>
             {role === 'driver' ? (
