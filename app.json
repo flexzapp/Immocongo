@@ -15,7 +15,12 @@
     "android": {
       "package": "cd.immocongo.app",
       "adaptiveIcon": { "backgroundColor": "#0d5bae" },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "ios": {
       "supportsTablet": false,
@@ -24,14 +29,25 @@
     "plugins": [
       "expo-font",
       "expo-localization",
+      "expo-secure-store",
       [
         "expo-location",
         { "locationAlwaysAndWhenInUsePermission": "ImmoCongo utilise votre position pour le suivi GPS des courses." }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ImmoCongo accède à vos photos pour joindre une image à un incident.",
+          "cameraPermission": "ImmoCongo utilise la caméra pour photographier un incident."
+        }
+      ],
+      "expo-notifications"
     ],
     "extra": {
       "flexpaieBaseUrl": "https://api.flexpaie.example",
-      "apiBaseUrl": "https://api.immocongo.example"
+      "apiBaseUrl": "https://api.immocongo.example",
+      "useMockFallback": true,
+      "eas": { "projectId": "00000000-0000-0000-0000-000000000000" }
     }
   }
 }

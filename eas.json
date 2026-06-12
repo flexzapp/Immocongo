@@ -1,0 +1,38 @@
+{
+  "cli": {
+    "version": ">= 5.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://dev.api.immocongo.example",
+        "EXPO_PUBLIC_USE_MOCK_FALLBACK": "true"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://staging.api.immocongo.example",
+        "EXPO_PUBLIC_USE_MOCK_FALLBACK": "false"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" },
+      "channel": "production",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.immocongo.example",
+        "EXPO_PUBLIC_USE_MOCK_FALLBACK": "false"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
