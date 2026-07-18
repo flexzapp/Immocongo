@@ -25,7 +25,6 @@ if (!i18n.isInitialized) {
     lng: deviceLanguage() === 'fr' ? 'fr' : 'fr', // FR forcé tant que ln/en absents
     fallbackLng: 'fr',
     interpolation: { escapeValue: false },
-    returnNull: false,
   });
 }
 
