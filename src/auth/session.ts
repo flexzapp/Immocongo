@@ -28,8 +28,8 @@ let store: Store = memoryStore;
 try {
   // require dynamique : si le module natif manque, on garde le repli mémoire.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const SecureStore = require('expo-secure-store') as Store;
-  if (SecureStore?.getItemAsync) store = SecureStore;
+  const SecureStore = require('expo-secure-store') as Partial<Store> | undefined;
+  if (SecureStore?.getItemAsync) store = SecureStore as Store;
 } catch {
   // expo-secure-store absent → repli mémoire (déjà en place).
 }
