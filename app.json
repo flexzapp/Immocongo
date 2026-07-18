@@ -47,9 +47,7 @@
           "cameraPermission": "ImmoCongo utilise la caméra pour photographier un incident."
         }
       ],
-      "expo-notifications",
-      "expo-sharing",
-      "expo-status-bar"
+      "expo-notifications"
     ],
     "extra": {
       "flexpaieBaseUrl": "https://api.flexpaie.example",
